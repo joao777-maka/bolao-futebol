@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cowhands — Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f5f5f5; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    h1 { font-size: 22px; }
+    .subtitle { font-size: 13px; color: #888; margin-top: 2px; }
+    h2 { font-size: 16px; margin-bottom: 16px; color: #333; }
+    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; margin-top: 12px; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+    .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-primary { background: #2563eb; color: white; width: 100%; margin-top: 16px; padding: 12px; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-success { background: #16a34a; color: white; }
+    .jogos-lista { margin-top: 16px; }
+    .jogo-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; flex-wrap: wrap; gap: 8px; }
+    .jogo-item:last-child { border-bottom: none; }
+    .jogo-nome { font-weight: 500; flex: 1; }
+    .jogo-acoes { display: flex; gap: 8px; align-items: center; }
+    .input-gols { width: 48px; padding: 6px; text-align: center; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+    .msg { font-size: 13px; margin-top: 8px; color: #16a34a; min-height: 18px; }
+    .divider { border: none; border-top: 1px solid #f0f0f0; margin: 8px 0; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🤠 Cowhands</h1>
+    <p class="subtitle">Painel Admin</p>
+  </div>
+  <a href="classificacao.html" style="font-size:13px;color:#2563eb;">← Voltar ao site</a>
+</div>
+
+<!-- Cadastrar Rodada -->
+<div class="card">
+  <h2>📅 Cadastrar Rodada</h2>
+  <label>Número da rodada</label>
+  <input type="number" id="num-rodada" placeholder="Ex: 9">
+  <label>Descrição (opcional)</label>
+  <input type="text" id="desc-rodada" placeholder="Ex: Rodada 9">
+  <button class="btn btn-primary" onclick="cadastrarRodada()">Cadastrar Rodada</button>
+  <p class="msg" id="msg-rodada"></p>
+</div>
+
+<!-- Cadastrar Jogo -->
+<div class="card">
+  <h2>⚽ Cadastrar Jogo</h2>
+  <label>Rodada</label>
+  <select id="select-rodada-jogo">
+    <option value="">Selecione a rodada...</option>
+  </select>
+  <label>Time da casa</label>
+  <input type="text" id="time-casa" placeholder="Ex: Flamengo">
+  <label>Time de fora</label>
+  <input type="text" id="time-fora" placeholder="Ex: Palmeiras">
+  <label>Data e hora do jogo</label>
+  <input type="datetime-local" id="data-hora">
+  <button class="btn btn-primary" onclick="cadastrarJogo()">Cadastrar Jogo</button>
+  <p class="msg" id="msg-jogo"></p>
+</div>
+
+<!-- Inserir Resultados -->
+<div class="card">
+  <h2>🏁 Inserir Resultados</h2>
+  <label>Rodada</label>
+  <select id="select-rodada-resultado" onchange="carregarJogosResultado()">
+    <option value="">Selecione a rodada...</option>
+  </select>
+  <div class="jogos-lista" id="jogos-resultado"></div>
+  <p class="msg" id="msg-resultado"></p>
+</div>
+
+<!-- Calcular Pontuação -->
+<div class="card">
+  <h2>🧮 Calcular Pontuação</h2>
+  <p style="font-size:13px;color:#888;margin-bottom:12px;">Após inserir todos os resultados, clique abaixo para calcular os pontos de todos os jogadores.</p>
+  <button class="btn btn-primary" style="background:#16a34a;" onclick="calcularTudo()">Calcular Pontuação Geral</button>
+  <p class="msg" id="msg-calcular"></p>
+</div>
+
+<script type="module">
+  import { supabase } from './supabase.js'
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) window.location.href = 'index.html'
+
+  const ADMIN_EMAIL = 'joao.cma777@gmail.com'
+  if (user.email !== ADMIN_EMAIL) {
+    alert('Acesso negado!')
+    window.location.href = 'classificacao.html'
+  }
+
+  await carregarRodadas()
+
+  async function carregarRodadas() {
+    const { data: rodadas } = await supabase
+      .from('rodadas')
+      .select('*')
+      .order('numero', { ascending: true })
+
+    const selects = ['select-rodada-jogo', 'select-rodada-resultado']
+    selects.forEach(id => {
+      const el = document.getElementById(id)
+      el.innerHTML = '<option value="">Selecione a rodada...</option>'
+      rodadas?.forEach(r => {
+        const opt = document.createElement('option')
+        opt.value = r.id
+        opt.textContent = `Rodada ${r.numero}${r.descricao ? ' — ' + r.descricao : ''}`
+        el.appendChild(opt)
+      })
+    })
+  }
+
+  window.cadastrarRodada = async () => {
+    const numero = document.getElementById('num-rodada').value
+    const descricao = document.getElementById('desc-rodada').value
+    if (!numero) return
+
+    const { error } = await supabase.from('rodadas').insert({ numero: Number(numero), descricao })
+    const msg = document.getElementById('msg-rodada')
+    if (error) { msg.style.color = 'red'; msg.textContent = 'Erro: ' + error.message }
+    else {
+      msg.style.color = '#16a34a'
+      msg.textContent = '✅ Rodada cadastrada!'
+      document.getElementById('num-rodada').value = ''
+      document.getElementById('desc-rodada').value = ''
+      await carregarRodadas()
+    }
+  }
+
+  window.cadastrarJogo = async () => {
+    const rodada_id = document.getElementById('select-rodada-jogo').value
+    const time_casa = document.getElementById('time-casa').value
+    const time_fora = document.getElementById('time-fora').value
+    const data_hora = document.getElementById('data-hora').value
+    if (!rodada_id || !time_casa || !time_fora || !data_hora) {
+      document.getElementById('msg-jogo').style.color = 'red'
+      document.getElementById('msg-jogo').textContent = 'Preencha todos os campos!'
+      return
+    }
+
+    const { error } = await supabase.from('jogos').insert({
+      rodada_id: Number(rodada_id), time_casa, time_fora, data_hora
+    })
+    const msg = document.getElementById('msg-jogo')
+    if (error) { msg.style.color = 'red'; msg.textContent = 'Erro: ' + error.message }
+    else {
+      msg.style.color = '#16a34a'
+      msg.textContent = '✅ Jogo cadastrado!'
+      document.getElementById('time-casa').value = ''
+      document.getElementById('time-fora').value = ''
+      document.getElementById('data-hora').value = ''
+    }
+  }
+
+  window.carregarJogosResultado = async () => {
+    const rodadaId = document.getElementById('select-rodada-resultado').value
+    if (!rodadaId) return
+
+    const { data: jogos } = await supabase
+      .from('jogos')
+      .select('*')
+      .eq('rodada_id', rodadaId)
+      .order('data_hora', { ascending: true })
+
+    const container = document.getElementById('jogos-resultado')
+
+    if (!jogos || jogos.length === 0) {
+      container.innerHTML = '<p style="font-size:13px;color:#888;margin-top:12px;">Nenhum jogo nesta rodada.</p>'
+      return
+    }
+
+    container.innerHTML = jogos.map(jogo => `
+      <div class="jogo-item">
+        <span class="jogo-nome">${jogo.time_casa} × ${jogo.time_fora}</span>
+        <div class="jogo-acoes">
+          <input class="input-gols" type="number" min="0" id="res-casa-${jogo.id}" value="${jogo.gols_casa ?? ''}" placeholder="0">
+          <span>×</span>
+          <input class="input-gols" type="number" min="0" id="res-fora-${jogo.id}" value="${jogo.gols_fora ?? ''}" placeholder="0">
+          <button class="btn btn-success" onclick="salvarResultado(${jogo.id})">✓</button>
+        </div>
+      </div>
+    `).join('')
+  }
+
+  window.salvarResultado = async (jogoId) => {
+    const gols_casa = document.getElementById(`res-casa-${jogoId}`).value
+    const gols_fora = document.getElementById(`res-fora-${jogoId}`).value
+    if (gols_casa === '' || gols_fora === '') return
+
+    const { error } = await supabase
+      .from('jogos')
+      .update({ gols_casa: Number(gols_casa), gols_fora: Number(gols_fora), encerrado: true })
+      .eq('id', jogoId)
+
+    const msg = document.getElementById('msg-resultado')
+    if (error) { msg.style.color = 'red'; msg.textContent = 'Erro ao salvar.' }
+    else { msg.style.color = '#16a34a'; msg.textContent = '✅ Resultado salvo!' }
+  }
+
+  window.calcularTudo = async () => {
+    const { data: palpites } = await supabase.from('palpites').select('*')
+    const { data: jogos } = await supabase.from('jogos').select('*')
+    const { data: jogadores } = await supabase.from('jogadores').select('*')
+
+    for (let p of palpites) {
+      const jogo = jogos.find(j => j.id === p.jogo_id)
+      if (!jogo || !jogo.encerrado || jogo.gols_casa === null) continue
+
+      let pontos = 0
+      if (p.palpite_casa === jogo.gols_casa && p.palpite_fora === jogo.gols_fora) {
+        pontos = 2
+      } else {
+        const res_real = Math.sign(jogo.gols_casa - jogo.gols_fora)
+        const res_palpite = Math.sign(p.palpite_casa - p.palpite_fora)
+        if (res_real === res_palpite) pontos = 1
+      }
+
+      await supabase.from('palpites').update({ pontos }).eq('id', p.id)
+    }
+
+    for (let j of jogadores) {
+      const { data: meusPalpites } = await supabase
+        .from('palpites').select('pontos').eq('jogador_id', j.id)
+      const total = meusPalpites.reduce((sum, p) => sum + (p.pontos || 0), 0)
+      await supabase.from('jogadores').update({ pontos_total: total }).eq('id', j.id)
+    }
+
+    const msg = document.getElementById('msg-calcular')
+    msg.style.color = '#16a34a'
+    msg.textContent = '✅ Pontuação calculada e ranking atualizado!'
+  }
+</script>
+</body>
+</html>

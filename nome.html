@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cowhands — Escolha seu nome</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .card { background: white; padding: 32px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    p { font-size: 13px; color: #888; margin-bottom: 24px; }
+    label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; }
+    input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .msg { font-size: 13px; color: red; margin-bottom: 12px; min-height: 18px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>🤠 Cowhands</h1>
+  <p>Como você quer ser chamado no bolão?</p>
+  <div class="msg" id="msg"></div>
+  <label>Seu nome</label>
+  <input type="text" id="nome" placeholder="Ex: João" maxlength="20">
+  <button onclick="salvarNome()">Entrar no bolão</button>
+</div>
+
+<script type="module">
+  import { supabase } from './supabase.js'
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) window.location.href = 'index.html'
+
+  // Se já tem nome definido, vai direto pra classificação
+  const { data: jogador } = await supabase
+    .from('jogadores')
+    .select('nome')
+    .eq('id', user.id)
+    .single()
+
+  if (jogador && jogador.nome && jogador.nome.length > 0 && !jogador.nome.includes('@')) {
+    window.location.href = 'classificacao.html'
+  }
+
+ window.salvarNome = async () => {
+    const nome = document.getElementById('nome').value.trim()
+    const msg = document.getElementById('msg')
+
+    if (!nome || nome.length < 2) {
+      msg.textContent = 'Digite um nome com pelo menos 2 caracteres.'
+      return
+    }
+
+    const { data: jogadorExiste } = await supabase
+      .from('jogadores')
+      .select('id')
+      .eq('id', user.id)
+      .single()
+
+    let error
+    if (jogadorExiste) {
+      const { error: e } = await supabase
+        .from('jogadores')
+        .update({ nome })
+        .eq('id', user.id)
+      error = e
+    } else {
+      const { error: e } = await supabase
+        .from('jogadores')
+        .insert({ id: user.id, email: user.email, nome, senha: '' })
+      error = e
+    }
+
+    if (error) {
+      msg.textContent = 'Erro ao salvar: ' + error.message
+    } else {
+      window.location.href = 'classificacao.html'
+    }
+  }
+</script>
+</body>
+</html>

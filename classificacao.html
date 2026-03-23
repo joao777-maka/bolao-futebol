@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cowhands — Classificação</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f5f5f5; padding: 24px; max-width: 600px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    h1 { font-size: 22px; }
+    .subtitle { font-size: 13px; color: #888; margin-top: 2px; }
+    .logout { background: none; border: 1px solid #ddd; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .nav { display: flex; gap: 8px; margin-bottom: 24px; }
+    .nav a { padding: 8px 16px; border-radius: 8px; text-decoration: none; font-size: 14px; color: #555; background: white; border: 1px solid #ddd; }
+    .nav a.active { background: #2563eb; color: white; border-color: #2563eb; }
+    .card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 12px; color: #888; text-align: left; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+    th:last-child, td:last-child { text-align: right; padding-right: 16px; }
+    td { padding: 14px 16px; font-size: 14px; border-bottom: 1px solid #f0f0f0; }
+    tr:last-child td { border-bottom: none; }
+    .pos { color: #888; font-weight: 500; }
+    .nome { font-weight: 500; }
+    .pts { font-weight: 600; font-size: 16px; color: #2563eb; }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+    .b1 { background: #fef9c3; color: #854d0e; }
+    .b2 { background: #f1f5f9; color: #475569; }
+    .b3 { background: #fff7ed; color: #9a3412; }
+    .rodada-info { text-align: center; padding: 12px; font-size: 13px; color: #888; border-top: 1px solid #f0f0f0; }
+    .loading { text-align: center; padding: 32px; color: #888; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🤠 Cowhands</h1>
+    <p class="subtitle">Bolão do Brasileirão</p>
+  </div>
+ <a id="link-admin" href="admin.html" style="display:none; font-size:13px; color:#2563eb; margin-right:12px;">⚙️ Admin</a>
+<button class="logout" onclick="sair()">Sair</button>
+</div>
+
+<div class="nav">
+  <a href="classificacao.html" class="active">🏆 Classificação</a>
+  <a href="palpites.html">✏️ Palpites</a>
+  <a href="resultados.html">📊 Resultados</a>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Jogador</th>
+        <th>Pts</th>
+      </tr>
+    </thead>
+    <tbody id="tabela">
+      <tr><td colspan="3" class="loading">Carregando...</td></tr>
+    </tbody>
+  </table>
+  <div class="rodada-info" id="rodada-info">Brasileirão 2025</div>
+</div>
+
+<script type="module">
+  import { supabase } from './supabase.js'
+
+  // Verifica se está logado
+ const { data: { user } } = await supabase.auth.getUser()
+  if (!user) window.location.href = 'index.html'
+
+  const ADMIN_EMAIL = 'joao.cma777@gmail.com'
+  if (user.email === ADMIN_EMAIL) {
+    document.getElementById('link-admin').style.display = 'inline'
+  }
+
+  // Carrega classificação
+  const { data: jogadores } = await supabase
+    .from('jogadores')
+    .select('*')
+    .order('pontos_total', { ascending: false })
+
+  const tbody = document.getElementById('tabela')
+
+  if (!jogadores || jogadores.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="loading">Nenhum jogador cadastrado ainda.</td></tr>'
+  } else {
+    const badges = ['b1', 'b2', 'b3']
+    const medalhas = ['🥇', '🥈', '🥉']
+    tbody.innerHTML = jogadores.map((j, i) => `
+      <tr>
+        <td class="pos">${i + 1}</td>
+        <td class="nome">${j.nome} <span class="badge ${badges[i] || ''}">${medalhas[i] || ''}</span></td>
+        <td class="pts">${j.pontos_total || 0}</td>
+      </tr>
+    `).join('')
+  }
+
+  window.sair = async () => {
+    await supabase.auth.signOut()
+    window.location.href = 'index.html'
+  }
+</script>
+
+</body>
+</html>
